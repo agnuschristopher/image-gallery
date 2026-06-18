@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Gallery</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #ffffff;
+            --accent-color: #2ed573;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            color: #888;
+            margin-bottom: 30px;
+        }
+
+        /* Viewer section styling */
+        .gallery-viewer {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            background-color: var(--card-bg);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .main-image-container {
+            position: relative;
+            width: 100%;
+            height: 450px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #000;
+        }
+
+        .main-image-container img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            transition: opacity 0.3s ease;
+        }
+
+        /* Interactive Controls */
+        .nav-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: white;
+            padding: 15px 20px;
+            cursor: pointer;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 50%;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .nav-btn:hover {
+            background: var(--accent-color);
+            color: #000;
+            border-color: var(--accent-color);
+        }
+
+        #prevBtn { left: 20px; }
+        #nextBtn { right: 20px; }
+
+        .caption-panel {
+            background-color: var(--card-bg);
+            padding: 15px 20px;
+            text-align: center;
+            border-top: 1px solid #333;
+        }
+
+        .caption-panel h3 { margin: 0 0 5px 0; font-size: 1.2rem; }
+        .caption-panel p { margin: 0; color: #aaa; font-size: 0.9rem; }
+
+        /* Thumbnails Strip */
+        .thumbnails-container {
+            display: flex;
+            gap: 10px;
+            max-width: 800px;
+            width: 100%;
+            margin-top: 20px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+        }
+
+        .thumb {
+            width: 100px;
+            height: 70px;
+            object-fit: cover;
+            border-radius: 8px;
+            cursor: pointer;
+            opacity: 0.5;
+            border: 2px solid transparent;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .thumb:hover {
+            opacity: 0.8;
+        }
+
+        .thumb.active {
+            opacity: 1;
+            border-color: var(--accent-color);
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Image Gallery</h1>
+    <div class="gallery-viewer">
+        <div class="main-image-container">
+            <button class="nav-btn" id="prevBtn">&lt;</button>
+            <img id="mainDisplay" src="" alt="Gallery Showcase">
+            <button class="nav-btn" id="nextBtn">&gt;</button>
+        </div>
+        <div class="caption-panel">
+            <h3 id="imageTitle">Loading Title...</h3>
+            <p id="imageDesc">Loading Description...</p>
+        </div>
+    </div>
+
+    <div class="thumbnails-container" id="thumbStrip"></div>
+
+    <script>
+        // ==========================================
+        // 1. DATA BUILD - Array of Objects
+        // ==========================================
+        const galleryData = [
+            {
+                url: "https://picsum.photos/id/10/800/450",
+                title: "Forest Whispers",
+                desc: "A tranquil pathway blanketed by towering, sunlit evergreen pines."
+            },
+            {
+                url: "https://picsum.photos/id/28/800/450",
+                title: "The Lonely Peak",
+                desc: "A stark mountain pass carving through jagged, snow-dusted ridges."
+            },
+            {
+                url: "https://picsum.photos/id/29/800/450",
+                title: "Ocean Mirror",
+                desc: "Glassy waters capturing the striking silhouette of monolithic coastal rocks."
+            },
+            {
+                url: "https://picsum.photos/id/43/800/450",
+                title: "Stormy Coastlines",
+                desc: "Mist rolling over sharp cliffs as high-tide whitecaps crash beneath."
+            },
+            {
+                url: "https://picsum.photos/id/48/800/450",
+                title: "Rolling Hills",
+                desc: "Infinite emerald valleys glowing softly beneath dynamic afternoon clouds."
+            }
+        ];
+
+        // Global State tracking which index is currently shown
+        let currentIdx = 0;
+
+        // ==========================================
+        // 2. DOM ELEMENT SELECTORS
+        // ==========================================
+        const mainDisplay = document.querySelector("#mainDisplay");
+        const imageTitle = document.querySelector("#imageTitle");
+        const imageDesc = document.querySelector("#imageDesc");
+        const thumbStrip = document.querySelector("#thumbStrip");
+        const prevBtn = document.querySelector("#prevBtn");
+        const nextBtn = document.querySelector("#nextBtn");
+
+        // ==========================================
+        // 3. FUNCTIONS (Reusable Blocks of Logic)
+        // ==========================================
+        
+        // Function updates the viewer elements based on the global currentIdx
+        function updateGalleryView() {
+            const currentItem = galleryData[currentIdx];
+            
+            // Apply a quick fade effect
+            mainDisplay.style.opacity = 0.3;
+            
+            setTimeout(() => {
+                mainDisplay.src = currentItem.url;
+                mainDisplay.alt = currentItem.title;
+                imageTitle.textContent = currentItem.title;
+                imageDesc.textContent = currentItem.desc;
+                mainDisplay.style.opacity = 1;
+            }, 150);
+
+            // Update thumbnail highlight state
+            updateThumbnailsHighlight();
+        }
+
+        // Function that updates which thumbnail looks active
+        function updateThumbnailsHighlight() {
+            const allThumbs = document.querySelectorAll(".thumb");
+            
+            // Loop through all generated thumbnails to reset active styling
+            allThumbs.forEach((thumb, i) => {
+                // Conditional statement to apply the active class strictly to the matching index
+                if (i === currentIdx) {
+                    thumb.classList.add("active");
+                    thumb.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                } else {
+                    thumb.classList.remove("active");
+                }
+            });
+        }
+
+        // Function containing conditional boundary verification logic
+        function changeImage(direction) {
+            if (direction === "next") {
+                currentIdx++;
+                // Conditional: If we overshoot the end of our array, loop back to the start (0)
+                if (currentIdx >= galleryData.length) {
+                    currentIdx = 0;
+                }
+            } else if (direction === "prev") {
+                currentIdx--;
+                // Conditional: If we go below 0, jump immediately to the final item's index
+                if (currentIdx < 0) {
+                    currentIdx = galleryData.length - 1;
+                }
+            }
+            updateGalleryView();
+        }
+
+        // ==========================================
+        // 4. LOOPS (Dynamic UI Creation)
+        // ==========================================
+        function generateThumbnails() {
+            // Sequential standard loop traversing the data matrix
+            for (let i = 0; i < galleryData.length; i++) {
+                const imgElement = document.createElement("img");
+                imgElement.src = galleryData[i].url;
+                imgElement.classList.add("thumb");
+                imgElement.alt = `Thumbnail for ${galleryData[i].title}`;
+                
+                // ==========================================
+                // 5. EVENTS (Click Handlers)
+                // ==========================================
+                imgElement.addEventListener("click", function() {
+                    currentIdx = i; // Assign state index to the loop index counter
+                    updateGalleryView();
+                });
+
+                // Append the constructed element to the DOM target
+                thumbStrip.appendChild(imgElement);
+            }
+        }
+
+        // Attach event listeners to programmatic buttons
+        nextBtn.addEventListener("click", () => changeImage("next"));
+        prevBtn.addEventListener("click", () => changeImage("prev"));
+
+        // Event listener for keyboard arrow navigation
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "ArrowRight") {
+                changeImage("next");
+            } else if (event.key === "ArrowLeft") {
+                changeImage("prev");
+            }
+        });
+
+        // ==========================================
+        // 6. INITIALIZATION CALLS
+        // ==========================================
+        generateThumbnails(); // Generates images from data dynamically via loops
+        updateGalleryView();  // Displays index 0 initially on frame load
+    </script>
+</body>
+</html>
